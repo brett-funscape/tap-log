@@ -1,0 +1,1061 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Tap Log">
+<meta name="theme-color" content="#F9FAFB">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Tap Log</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg: #F9FAFB;
+  --surface: #FFFFFF;
+  --text: #111827;
+  --text-secondary: #6B7280;
+  --border: #E5E7EB;
+  --accent: #2563EB;
+  --danger: #DC2626;
+  --tab-inactive: #9CA3AF;
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-top: env(safe-area-inset-top, 0px);
+}
+
+html, body {
+  height: 100%;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro', 'Segoe UI', Roboto, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+  overflow: hidden;
+}
+
+/* App Shell */
+#app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  max-width: 430px;
+  margin: 0 auto;
+  position: relative;
+}
+
+/* Header */
+.header {
+  padding: 12px 16px;
+  padding-top: calc(12px + var(--safe-top));
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  text-align: center;
+  flex-shrink: 0;
+}
+.header h1 {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+/* Tab Bar */
+.tab-bar {
+  display: flex;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  padding-bottom: var(--safe-bottom);
+  flex-shrink: 0;
+}
+.tab-bar button {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 0 6px;
+  border: none;
+  background: none;
+  color: var(--tab-inactive);
+  font-size: 10px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: color 0.15s;
+}
+.tab-bar button.active { color: var(--accent); }
+.tab-bar button svg { width: 24px; height: 24px; }
+
+/* Screen container */
+.screen {
+  flex: 1;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  display: none;
+}
+.screen.active { display: flex; flex-direction: column; }
+
+/* ===== LOG TAB ===== */
+.person-tabs {
+  display: flex;
+  gap: 8px;
+  padding: 12px 16px;
+  overflow-x: auto;
+  flex-shrink: 0;
+  -webkit-overflow-scrolling: touch;
+}
+.person-tabs::-webkit-scrollbar { display: none; }
+.person-tab {
+  flex-shrink: 0;
+  padding: 6px 16px;
+  border-radius: 20px;
+  border: 1.5px solid var(--border);
+  background: var(--surface);
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: all 0.15s;
+  white-space: nowrap;
+}
+.person-tab.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.person-tab.add-person {
+  border-style: dashed;
+  color: var(--text-secondary);
+}
+
+.button-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  padding: 4px 16px 24px;
+  align-content: start;
+  flex: 1;
+}
+.event-btn {
+  aspect-ratio: 1;
+  max-height: 180px;
+  border-radius: 16px;
+  border: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.1s, opacity 0.1s;
+  -webkit-user-select: none;
+  user-select: none;
+  position: relative;
+}
+.event-btn:active { transform: scale(0.95); opacity: 0.85; }
+.event-btn .emoji { font-size: 36px; line-height: 1; }
+.event-btn .label { font-size: 13px; text-shadow: 0 1px 2px rgba(0,0,0,0.2); }
+
+.event-btn.add-btn {
+  border: 2.5px dashed var(--border);
+  background: transparent !important;
+  color: var(--text-secondary);
+}
+.event-btn.add-btn .emoji { font-size: 28px; opacity: 0.5; }
+.event-btn.add-btn .label { color: var(--text-secondary); text-shadow: none; }
+
+/* Empty state */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 60px 20px;
+  color: var(--text-secondary);
+  text-align: center;
+  flex: 1;
+}
+.empty-state .icon { font-size: 48px; margin-bottom: 12px; opacity: 0.4; }
+.empty-state p { font-size: 15px; }
+
+/* ===== HISTORY TAB ===== */
+.history-filters {
+  display: flex;
+  gap: 8px;
+  padding: 12px 16px;
+  overflow-x: auto;
+  flex-shrink: 0;
+}
+.history-filters::-webkit-scrollbar { display: none; }
+.filter-chip {
+  flex-shrink: 0;
+  padding: 5px 14px;
+  border-radius: 16px;
+  border: 1.5px solid var(--border);
+  background: var(--surface);
+  font-size: 13px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.filter-chip.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.history-list {
+  flex: 1;
+  padding: 0 16px 24px;
+}
+.history-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+.history-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  margin-top: 5px;
+}
+.history-info { flex: 1; min-width: 0; }
+.history-event { font-size: 15px; font-weight: 500; }
+.history-meta { font-size: 13px; color: var(--text-secondary); margin-top: 2px; }
+.history-note { font-size: 13px; color: var(--text-secondary); margin-top: 4px; font-style: italic; }
+
+/* ===== SETTINGS TAB ===== */
+.settings-section {
+  margin: 16px;
+  background: var(--surface);
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+}
+.settings-section-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  padding: 16px 16px 8px;
+}
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  border-top: 1px solid var(--border);
+  font-size: 15px;
+  cursor: pointer;
+}
+.settings-row:first-child { border-top: none; }
+.settings-row .left { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; }
+.settings-row .left span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.settings-row .right { color: var(--text-secondary); font-size: 13px; flex-shrink: 0; }
+.settings-row .delete-btn {
+  color: var(--danger);
+  font-size: 14px;
+  font-weight: 500;
+  border: none;
+  background: none;
+  cursor: pointer;
+  padding: 4px 8px;
+}
+.settings-row.add-row { color: var(--accent); font-weight: 500; }
+.settings-row.danger-row { color: var(--danger); font-weight: 500; }
+
+/* ===== MODALS ===== */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.4);
+  z-index: 100;
+  display: none;
+  align-items: flex-end;
+  justify-content: center;
+}
+.modal-overlay.show { display: flex; }
+.modal-sheet {
+  background: var(--surface);
+  border-radius: 16px 16px 0 0;
+  width: 100%;
+  max-width: 430px;
+  padding: 20px 16px;
+  padding-bottom: calc(20px + var(--safe-bottom));
+  animation: slideUp 0.25s ease-out;
+}
+@keyframes slideUp {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+.modal-title {
+  font-size: 17px;
+  font-weight: 600;
+  text-align: center;
+  margin-bottom: 20px;
+}
+.modal-field { margin-bottom: 16px; }
+.modal-field label {
+  display: block;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  margin-bottom: 6px;
+}
+.modal-field input[type="text"] {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1.5px solid var(--border);
+  border-radius: 10px;
+  font-size: 16px;
+  font-family: inherit;
+  outline: none;
+  background: var(--bg);
+}
+.modal-field input[type="text"]:focus { border-color: var(--accent); }
+
+.colour-swatches, .emoji-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.colour-swatch {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 3px solid transparent;
+  cursor: pointer;
+  transition: border-color 0.15s;
+}
+.colour-swatch.selected { border-color: var(--text); }
+
+.emoji-option {
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
+  border-radius: 8px;
+  border: 2px solid transparent;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+.emoji-option.selected { border-color: var(--accent); background: rgba(37,99,235,0.1); }
+
+.modal-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 20px;
+}
+.modal-actions button {
+  flex: 1;
+  padding: 12px;
+  border-radius: 10px;
+  border: none;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+}
+.btn-primary { background: var(--accent); color: #fff; }
+.btn-secondary { background: var(--bg); color: var(--text); border: 1.5px solid var(--border) !important; }
+.btn-danger { background: var(--danger); color: #fff; }
+
+/* Note prompt */
+.note-prompt .modal-sheet { padding-bottom: calc(20px + var(--safe-bottom)); }
+.note-input {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1.5px solid var(--border);
+  border-radius: 10px;
+  font-size: 16px;
+  font-family: inherit;
+  outline: none;
+  background: var(--bg);
+  resize: none;
+  min-height: 60px;
+}
+.note-input:focus { border-color: var(--accent); }
+
+/* Toast */
+.toast {
+  position: fixed;
+  top: calc(60px + var(--safe-top));
+  left: 50%;
+  transform: translateX(-50%) translateY(-20px);
+  background: var(--text);
+  color: #fff;
+  padding: 10px 20px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 500;
+  z-index: 200;
+  opacity: 0;
+  transition: opacity 0.2s, transform 0.2s;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.toast.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* Confirm dialog */
+.confirm-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.4);
+  z-index: 150;
+  display: none;
+  align-items: center;
+  justify-content: center;
+}
+.confirm-overlay.show { display: flex; }
+.confirm-box {
+  background: var(--surface);
+  border-radius: 14px;
+  width: 280px;
+  text-align: center;
+  overflow: hidden;
+}
+.confirm-box .msg { padding: 20px 16px 10px; font-size: 15px; font-weight: 500; }
+.confirm-box .sub { padding: 0 16px 20px; font-size: 13px; color: var(--text-secondary); }
+.confirm-box .actions { border-top: 1px solid var(--border); display: flex; }
+.confirm-box .actions button {
+  flex: 1;
+  padding: 12px;
+  border: none;
+  background: none;
+  font-size: 16px;
+  font-weight: 500;
+  cursor: pointer;
+  font-family: inherit;
+}
+.confirm-box .actions button:first-child { border-right: 1px solid var(--border); color: var(--text-secondary); }
+.confirm-box .actions button:last-child { color: var(--danger); font-weight: 600; }
+</style>
+</head>
+<body>
+
+<div id="app">
+  <!-- Header -->
+  <div class="header"><h1 id="headerTitle">Tap Log</h1></div>
+
+  <!-- LOG SCREEN -->
+  <div class="screen active" id="screenLog">
+    <div class="person-tabs" id="personTabs"></div>
+    <div class="button-grid" id="buttonGrid"></div>
+  </div>
+
+  <!-- HISTORY SCREEN -->
+  <div class="screen" id="screenHistory">
+    <div class="history-filters" id="historyFilters"></div>
+    <div class="history-list" id="historyList"></div>
+  </div>
+
+  <!-- SETTINGS SCREEN -->
+  <div class="screen" id="screenSettings">
+    <div id="settingsContent"></div>
+    <div style="height:24px"></div>
+  </div>
+
+  <!-- Tab Bar -->
+  <div class="tab-bar">
+    <button class="active" data-tab="log">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+      Log
+    </button>
+    <button data-tab="history">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+      History
+    </button>
+    <button data-tab="settings">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      Settings
+    </button>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<!-- Note Prompt Modal -->
+<div class="modal-overlay note-prompt" id="noteModal">
+  <div class="modal-sheet">
+    <div class="modal-title">Add a note</div>
+    <textarea class="note-input" id="noteInput" placeholder="Optional note..." rows="2"></textarea>
+    <div class="modal-actions">
+      <button class="btn-secondary" onclick="saveNote(true)">Skip</button>
+      <button class="btn-primary" onclick="saveNote(false)">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Add/Edit Button Modal -->
+<div class="modal-overlay" id="btnModal">
+  <div class="modal-sheet">
+    <div class="modal-title" id="btnModalTitle">Add Event Button</div>
+    <div class="modal-field">
+      <label>Label</label>
+      <input type="text" id="btnLabelInput" placeholder="e.g. Coffee" maxlength="20">
+    </div>
+    <div class="modal-field">
+      <label>Colour</label>
+      <div class="colour-swatches" id="colourSwatches"></div>
+    </div>
+    <div class="modal-field">
+      <label>Icon</label>
+      <div class="emoji-grid" id="emojiGrid"></div>
+    </div>
+    <div class="modal-actions" id="btnModalActions"></div>
+  </div>
+</div>
+
+<!-- Add/Edit Person Modal -->
+<div class="modal-overlay" id="personModal">
+  <div class="modal-sheet">
+    <div class="modal-title" id="personModalTitle">Add Person</div>
+    <div class="modal-field">
+      <label>Name</label>
+      <input type="text" id="personNameInput" placeholder="e.g. Partner" maxlength="20">
+    </div>
+    <div class="modal-actions" id="personModalActions"></div>
+  </div>
+</div>
+
+<!-- Confirm Dialog -->
+<div class="confirm-overlay" id="confirmDialog">
+  <div class="confirm-box">
+    <div class="msg" id="confirmMsg"></div>
+    <div class="sub" id="confirmSub"></div>
+    <div class="actions">
+      <button onclick="closeConfirm()">Cancel</button>
+      <button id="confirmOk">Delete</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ===== CONSTANTS =====
+const COLOURS = ['#2563EB','#DC2626','#16A34A','#F59E0B','#8B5CF6','#EC4899','#0891B2','#EA580C','#4F46E5','#059669'];
+const EMOJIS = ['💪','🏃','💊','🍎','☕','📖','🧘','💤','🚬','🍺','💧','🎯','✅','❌','⚠️','💰','📞','🍔','🏋️','🧠'];
+
+// ===== DATA =====
+function genId() {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2,6);
+}
+
+function defaultData() {
+  return {
+    people: [{ id: 'me', name: 'Me' }],
+    buttons: [],
+    logs: []
+  };
+}
+
+function loadData() {
+  try {
+    const raw = localStorage.getItem('taplog_data');
+    if (raw) return JSON.parse(raw);
+  } catch(e) {}
+  return defaultData();
+}
+
+function saveData() {
+  localStorage.setItem('taplog_data', JSON.stringify(data));
+}
+
+let data = loadData();
+let activePersonId = data.people[0]?.id || 'me';
+let activeTab = 'log';
+
+// Filter state for history
+let filterPerson = 'all';
+let filterEvent = 'all';
+
+// Modal state
+let pendingLogBtnId = null;
+let editingBtnId = null;
+let editingPersonId = null;
+let longPressTimer = null;
+
+// ===== TABS =====
+document.querySelectorAll('.tab-bar button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    activeTab = btn.dataset.tab;
+    document.querySelectorAll('.tab-bar button').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.getElementById('screen' + activeTab.charAt(0).toUpperCase() + activeTab.slice(1)).classList.add('active');
+    if (activeTab === 'history') renderHistory();
+    if (activeTab === 'settings') renderSettings();
+  });
+});
+
+// ===== TOAST =====
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 1800);
+}
+
+// ===== CONFIRM =====
+let confirmCallback = null;
+function showConfirm(msg, sub, okLabel, cb) {
+  document.getElementById('confirmMsg').textContent = msg;
+  document.getElementById('confirmSub').textContent = sub || '';
+  document.getElementById('confirmOk').textContent = okLabel || 'Delete';
+  document.getElementById('confirmDialog').classList.add('show');
+  confirmCallback = cb;
+  document.getElementById('confirmOk').onclick = () => { closeConfirm(); if (confirmCallback) confirmCallback(); };
+}
+function closeConfirm() {
+  document.getElementById('confirmDialog').classList.remove('show');
+  confirmCallback = null;
+}
+
+// ===== RENDER LOG TAB =====
+function renderPersonTabs() {
+  const c = document.getElementById('personTabs');
+  c.innerHTML = '';
+  data.people.forEach(p => {
+    const el = document.createElement('div');
+    el.className = 'person-tab' + (p.id === activePersonId ? ' active' : '');
+    el.textContent = p.name;
+    el.onclick = () => { activePersonId = p.id; renderPersonTabs(); renderButtonGrid(); };
+    c.appendChild(el);
+  });
+  const add = document.createElement('div');
+  add.className = 'person-tab add-person';
+  add.textContent = '+';
+  add.onclick = () => openPersonModal();
+  c.appendChild(add);
+}
+
+function renderButtonGrid() {
+  const c = document.getElementById('buttonGrid');
+  c.innerHTML = '';
+  const btns = data.buttons.filter(b => b.personId === activePersonId);
+  btns.forEach(b => {
+    const el = document.createElement('button');
+    el.className = 'event-btn';
+    el.style.background = b.colour;
+    el.innerHTML = `<span class="emoji">${b.icon}</span><span class="label">${b.label}</span>`;
+    // Tap to log
+    el.addEventListener('click', (e) => {
+      if (el._longPressed) { el._longPressed = false; return; }
+      logEvent(b.id);
+    });
+    // Long press to edit
+    el.addEventListener('touchstart', (e) => {
+      el._longPressed = false;
+      longPressTimer = setTimeout(() => {
+        el._longPressed = true;
+        openBtnModal(b.id);
+      }, 500);
+    }, { passive: true });
+    el.addEventListener('touchend', () => clearTimeout(longPressTimer));
+    el.addEventListener('touchmove', () => clearTimeout(longPressTimer));
+    // Desktop: right-click or long mousedown
+    el.addEventListener('mousedown', (e) => {
+      if (e.button === 0) {
+        el._longPressed = false;
+        longPressTimer = setTimeout(() => { el._longPressed = true; openBtnModal(b.id); }, 500);
+      }
+    });
+    el.addEventListener('mouseup', () => clearTimeout(longPressTimer));
+    el.addEventListener('mouseleave', () => clearTimeout(longPressTimer));
+    el.addEventListener('contextmenu', (e) => { e.preventDefault(); openBtnModal(b.id); });
+    c.appendChild(el);
+  });
+  // Add button
+  const add = document.createElement('button');
+  add.className = 'event-btn add-btn';
+  add.innerHTML = '<span class="emoji">+</span><span class="label">Add Event</span>';
+  add.onclick = () => openBtnModal(null);
+  c.appendChild(add);
+}
+
+// ===== LOG EVENT =====
+function logEvent(btnId) {
+  try { navigator.vibrate(50); } catch(e) {}
+  pendingLogBtnId = btnId;
+  const btn = data.buttons.find(b => b.id === btnId);
+  // Create the log entry immediately
+  const log = { id: genId(), buttonId: btnId, personId: activePersonId, timestamp: Date.now(), note: '' };
+  data.logs.push(log);
+  saveData();
+  showToast(`${btn.icon} ${btn.label} logged`);
+  // Show note prompt
+  document.getElementById('noteInput').value = '';
+  document.getElementById('noteModal').classList.add('show');
+  setTimeout(() => document.getElementById('noteInput').focus(), 300);
+}
+
+function saveNote(skip) {
+  if (!skip) {
+    const note = document.getElementById('noteInput').value.trim();
+    if (note && data.logs.length > 0) {
+      const lastLog = data.logs[data.logs.length - 1];
+      if (lastLog.buttonId === pendingLogBtnId) {
+        lastLog.note = note;
+        saveData();
+      }
+    }
+  }
+  document.getElementById('noteModal').classList.remove('show');
+  pendingLogBtnId = null;
+}
+
+// ===== BUTTON MODAL =====
+function openBtnModal(btnId) {
+  editingBtnId = btnId;
+  const modal = document.getElementById('btnModal');
+  const title = document.getElementById('btnModalTitle');
+  const labelInput = document.getElementById('btnLabelInput');
+  const existing = btnId ? data.buttons.find(b => b.id === btnId) : null;
+
+  title.textContent = existing ? 'Edit Event Button' : 'Add Event Button';
+  labelInput.value = existing ? existing.label : '';
+
+  // Render colour swatches
+  const sc = document.getElementById('colourSwatches');
+  sc.innerHTML = '';
+  const selColour = existing ? existing.colour : COLOURS[0];
+  COLOURS.forEach(c => {
+    const el = document.createElement('div');
+    el.className = 'colour-swatch' + (c === selColour ? ' selected' : '');
+    el.style.background = c;
+    el.onclick = () => { sc.querySelectorAll('.colour-swatch').forEach(s => s.classList.remove('selected')); el.classList.add('selected'); };
+    sc.appendChild(el);
+  });
+
+  // Render emoji grid
+  const eg = document.getElementById('emojiGrid');
+  eg.innerHTML = '';
+  const selEmoji = existing ? existing.icon : EMOJIS[0];
+  EMOJIS.forEach(e => {
+    const el = document.createElement('div');
+    el.className = 'emoji-option' + (e === selEmoji ? ' selected' : '');
+    el.textContent = e;
+    el.onclick = () => { eg.querySelectorAll('.emoji-option').forEach(o => o.classList.remove('selected')); el.classList.add('selected'); };
+    eg.appendChild(el);
+  });
+
+  // Actions
+  const actions = document.getElementById('btnModalActions');
+  actions.innerHTML = '';
+  const cancelBtn = document.createElement('button');
+  cancelBtn.className = 'btn-secondary';
+  cancelBtn.textContent = 'Cancel';
+  cancelBtn.onclick = () => modal.classList.remove('show');
+  actions.appendChild(cancelBtn);
+
+  if (existing) {
+    const delBtn = document.createElement('button');
+    delBtn.className = 'btn-danger';
+    delBtn.textContent = 'Delete';
+    delBtn.onclick = () => {
+      modal.classList.remove('show');
+      showConfirm('Delete this button?', 'Logs for this event will remain in history.', 'Delete', () => {
+        data.buttons = data.buttons.filter(b => b.id !== btnId);
+        saveData();
+        renderButtonGrid();
+      });
+    };
+    actions.appendChild(delBtn);
+  }
+
+  const saveBtn = document.createElement('button');
+  saveBtn.className = 'btn-primary';
+  saveBtn.textContent = 'Save';
+  saveBtn.onclick = () => {
+    const label = labelInput.value.trim();
+    if (!label) { labelInput.focus(); return; }
+    const colour = sc.querySelector('.selected')?.style.background || COLOURS[0];
+    // Convert rgb to hex if needed
+    const colourHex = rgbToHex(colour);
+    const icon = eg.querySelector('.selected')?.textContent || EMOJIS[0];
+    if (existing) {
+      existing.label = label;
+      existing.colour = colourHex;
+      existing.icon = icon;
+    } else {
+      data.buttons.push({ id: genId(), personId: activePersonId, label, icon, colour: colourHex });
+    }
+    saveData();
+    renderButtonGrid();
+    modal.classList.remove('show');
+  };
+  actions.appendChild(saveBtn);
+
+  modal.classList.add('show');
+  setTimeout(() => labelInput.focus(), 300);
+}
+
+function rgbToHex(color) {
+  if (color.startsWith('#')) return color;
+  const match = color.match(/rgb\((\d+),\s*(\d+),\s*(\d+)\)/);
+  if (match) {
+    return '#' + [match[1], match[2], match[3]].map(x => parseInt(x).toString(16).padStart(2, '0')).join('');
+  }
+  // Try to find matching colour
+  const el = document.createElement('div');
+  el.style.color = color;
+  document.body.appendChild(el);
+  const computed = getComputedStyle(el).color;
+  document.body.removeChild(el);
+  const m2 = computed.match(/rgb\((\d+),\s*(\d+),\s*(\d+)\)/);
+  if (m2) return '#' + [m2[1], m2[2], m2[3]].map(x => parseInt(x).toString(16).padStart(2, '0')).join('');
+  return color;
+}
+
+// ===== PERSON MODAL =====
+function openPersonModal(personId) {
+  editingPersonId = personId || null;
+  const modal = document.getElementById('personModal');
+  const title = document.getElementById('personModalTitle');
+  const nameInput = document.getElementById('personNameInput');
+  const existing = personId ? data.people.find(p => p.id === personId) : null;
+
+  title.textContent = existing ? 'Edit Person' : 'Add Person';
+  nameInput.value = existing ? existing.name : '';
+
+  const actions = document.getElementById('personModalActions');
+  actions.innerHTML = '';
+  const cancelBtn = document.createElement('button');
+  cancelBtn.className = 'btn-secondary';
+  cancelBtn.textContent = 'Cancel';
+  cancelBtn.onclick = () => modal.classList.remove('show');
+  actions.appendChild(cancelBtn);
+
+  const saveBtn = document.createElement('button');
+  saveBtn.className = 'btn-primary';
+  saveBtn.textContent = 'Save';
+  saveBtn.onclick = () => {
+    const name = nameInput.value.trim();
+    if (!name) { nameInput.focus(); return; }
+    if (existing) {
+      existing.name = name;
+    } else {
+      const newPerson = { id: genId(), name };
+      data.people.push(newPerson);
+      activePersonId = newPerson.id;
+    }
+    saveData();
+    renderPersonTabs();
+    renderButtonGrid();
+    modal.classList.remove('show');
+  };
+  actions.appendChild(saveBtn);
+
+  modal.classList.add('show');
+  setTimeout(() => nameInput.focus(), 300);
+}
+
+// ===== HISTORY TAB =====
+function renderHistory() {
+  renderHistoryFilters();
+  renderHistoryList();
+}
+
+function renderHistoryFilters() {
+  const c = document.getElementById('historyFilters');
+  c.innerHTML = '';
+
+  // Person filters
+  const allChip = document.createElement('div');
+  allChip.className = 'filter-chip' + (filterPerson === 'all' ? ' active' : '');
+  allChip.textContent = 'All People';
+  allChip.onclick = () => { filterPerson = 'all'; renderHistory(); };
+  c.appendChild(allChip);
+
+  data.people.forEach(p => {
+    const chip = document.createElement('div');
+    chip.className = 'filter-chip' + (filterPerson === p.id ? ' active' : '');
+    chip.textContent = p.name;
+    chip.onclick = () => { filterPerson = p.id; renderHistory(); };
+    c.appendChild(chip);
+  });
+}
+
+function renderHistoryList() {
+  const c = document.getElementById('historyList');
+  c.innerHTML = '';
+
+  let logs = [...data.logs].reverse();
+  if (filterPerson !== 'all') logs = logs.filter(l => l.personId === filterPerson);
+
+  if (logs.length === 0) {
+    c.innerHTML = '<div class="empty-state"><div class="icon">📋</div><p>No events logged yet.<br>Tap a button on the Log tab to get started.</p></div>';
+    return;
+  }
+
+  logs.forEach(log => {
+    const btn = data.buttons.find(b => b.id === log.buttonId);
+    const person = data.people.find(p => p.id === log.personId);
+    const item = document.createElement('div');
+    item.className = 'history-item';
+
+    const dot = document.createElement('div');
+    dot.className = 'history-dot';
+    dot.style.background = btn ? btn.colour : '#ccc';
+
+    const info = document.createElement('div');
+    info.className = 'history-info';
+
+    const event = document.createElement('div');
+    event.className = 'history-event';
+    event.textContent = btn ? `${btn.icon} ${btn.label}` : '(deleted)';
+
+    const meta = document.createElement('div');
+    meta.className = 'history-meta';
+    const ts = new Date(log.timestamp);
+    const dateStr = ts.toLocaleDateString('en-AU', { day: 'numeric', month: 'short' });
+    const timeStr = ts.toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit', hour12: true });
+    meta.textContent = `${person ? person.name : 'Unknown'} · ${dateStr} ${timeStr}`;
+
+    info.appendChild(event);
+    info.appendChild(meta);
+
+    if (log.note) {
+      const note = document.createElement('div');
+      note.className = 'history-note';
+      note.textContent = log.note;
+      info.appendChild(note);
+    }
+
+    item.appendChild(dot);
+    item.appendChild(info);
+    c.appendChild(item);
+  });
+}
+
+// ===== SETTINGS TAB =====
+function renderSettings() {
+  const c = document.getElementById('settingsContent');
+  c.innerHTML = '';
+
+  // People section
+  let html = '<div class="settings-section-title" style="margin:16px 16px 0">People</div><div class="settings-section">';
+  data.people.forEach(p => {
+    const isMe = p.id === 'me';
+    html += `<div class="settings-row">
+      <div class="left"><span>${p.name}</span></div>
+      <div class="right">
+        ${!isMe ? `<button class="delete-btn" onclick="deletePerson('${p.id}')">Delete</button>` : ''}
+        <button class="delete-btn" style="color:var(--accent)" onclick="openPersonModal('${p.id}')">Edit</button>
+      </div>
+    </div>`;
+  });
+  html += `<div class="settings-row add-row" onclick="openPersonModal()">+ Add Person</div></div>`;
+
+  // Event Buttons section
+  html += '<div class="settings-section-title" style="margin:16px 16px 0">Event Buttons</div><div class="settings-section">';
+  if (data.buttons.length === 0) {
+    html += '<div class="settings-row"><div class="left" style="color:var(--text-secondary)">No buttons yet</div></div>';
+  }
+  data.buttons.forEach(b => {
+    const person = data.people.find(p => p.id === b.personId);
+    html += `<div class="settings-row">
+      <div class="left"><span>${b.icon} ${b.label}</span> <span style="color:var(--text-secondary);font-size:13px;margin-left:4px">(${person ? person.name : '?'})</span></div>
+      <div class="right"><button class="delete-btn" onclick="deleteButton('${b.id}')">Delete</button></div>
+    </div>`;
+  });
+  html += '</div>';
+
+  // Data section
+  html += '<div class="settings-section-title" style="margin:16px 16px 0">Data</div><div class="settings-section">';
+  html += '<div class="settings-row" onclick="exportCSV()"><div class="left"><span>Export CSV</span></div><div class="right">↓</div></div>';
+  html += '<div class="settings-row danger-row" onclick="clearAllLogs()"><div class="left"><span>Clear All Logs</span></div></div>';
+  html += '</div>';
+
+  c.innerHTML = html;
+}
+
+function deletePerson(id) {
+  const person = data.people.find(p => p.id === id);
+  showConfirm(`Delete "${person.name}"?`, 'This will also delete their event buttons.', 'Delete', () => {
+    data.people = data.people.filter(p => p.id !== id);
+    data.buttons = data.buttons.filter(b => b.personId !== id);
+    if (activePersonId === id) activePersonId = data.people[0]?.id || 'me';
+    saveData();
+    renderPersonTabs();
+    renderButtonGrid();
+    renderSettings();
+  });
+}
+
+function deleteButton(id) {
+  const btn = data.buttons.find(b => b.id === id);
+  showConfirm(`Delete "${btn.icon} ${btn.label}"?`, 'Logs for this event will remain in history.', 'Delete', () => {
+    data.buttons = data.buttons.filter(b => b.id !== id);
+    saveData();
+    renderButtonGrid();
+    renderSettings();
+  });
+}
+
+function exportCSV() {
+  let csv = 'Date,Time,Person,Event,Note\n';
+  const sorted = [...data.logs].sort((a,b) => a.timestamp - b.timestamp);
+  sorted.forEach(log => {
+    const btn = data.buttons.find(b => b.id === log.buttonId);
+    const person = data.people.find(p => p.id === log.personId);
+    const ts = new Date(log.timestamp);
+    const date = ts.toLocaleDateString('en-AU');
+    const time = ts.toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit', hour12: true });
+    const event = btn ? btn.label : '(deleted)';
+    const note = (log.note || '').replace(/"/g, '""');
+    csv += `"${date}","${time}","${person ? person.name : 'Unknown'}","${event}","${note}"\n`;
+  });
+  const blob = new Blob([csv], { type: 'text/csv' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `taplog_export_${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast('CSV exported');
+}
+
+function clearAllLogs() {
+  showConfirm('Clear all logs?', 'This cannot be undone.', 'Clear All', () => {
+    data.logs = [];
+    saveData();
+    showToast('All logs cleared');
+    if (activeTab === 'history') renderHistory();
+  });
+}
+
+// Close modals on overlay click
+['noteModal','btnModal','personModal'].forEach(id => {
+  document.getElementById(id).addEventListener('click', function(e) {
+    if (e.target === this) {
+      this.classList.remove('show');
+      if (id === 'noteModal') pendingLogBtnId = null;
+    }
+  });
+});
+
+// ===== SERVICE WORKER =====
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js').catch(() => {});
+}
+
+// ===== INIT =====
+renderPersonTabs();
+renderButtonGrid();
+</script>
+</body>
+</html>
